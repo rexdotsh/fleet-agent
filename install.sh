@@ -36,7 +36,6 @@ umask 077
   echo "FLEET_HOST=$FLEET_HOST"
   echo "FLEET_KEY=$FLEET_KEY"
   [[ -n "${FLEET_URL:-}" ]] && echo "FLEET_URL=$FLEET_URL"
-  [[ -n "${FLEET_CONTAINERS:-}" ]] && echo "FLEET_CONTAINERS=$FLEET_CONTAINERS"
 } > /etc/fleet-agent.env
 
 systemctl daemon-reload
