@@ -43,23 +43,9 @@ read -r _ disk_total disk_used _ < <(df -kP / | tail -1)
 disk_used=$(( disk_used / 1024 ))
 disk_total=$(( disk_total / 1024 ))
 
-# every container as docker names it, with its memory; the site decides what to show.
-# FLEET_CONTAINERS=count sends only the number.
-containers='[]'
+containers=0
 if [[ -S /var/run/docker.sock ]]; then
-  command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
-  docker() { curl -fsS --max-time 3 --unix-socket /var/run/docker.sock "http://d$1"; }
-  if [[ "${FLEET_CONTAINERS:-}" == count ]]; then
-    containers=$(docker /containers/json?all=1 | jq length)
-  else
-    containers=$(docker /containers/json?all=1 | jq -c '[.[] | {n: .Names[0][1:], s: .State, id: .Id}]')
-    for id in $(jq -r '.[] | select(.s == "running") | .id' <<< "$containers"); do
-      mem=$(docker "/containers/$id/stats?stream=false&one-shot=true" |
-        jq '(.memory_stats.usage - (.memory_stats.stats.inactive_file // 0)) / 1048576 | floor')
-      containers=$(jq -c --arg id "$id" --argjson m "$mem" 'map(if .id == $id then . + {m: $m} else . end)' <<< "$containers")
-    done
-    containers=$(jq -c 'map(del(.id))' <<< "$containers")
-  fi
+  containers=$(curl -fsS --max-time 3 --unix-socket /var/run/docker.sock http://d/containers/json?all=1 | jq length)
 fi
 
 os=linux
@@ -68,7 +54,7 @@ if [[ -r /etc/os-release ]]; then
   os="$ID ${VERSION_ID:-}"
 fi
 
-body=$(printf '{"cpu":%d,"cpus":%d,"load":[%s,%s,%s],"mem":[%d,%d],"swap":[%d,%d],"disk":[%d,%d],"boot":%d,"containers":%s,"os":"%s"}' \
+body=$(printf '{"cpu":%d,"cpus":%d,"load":[%s,%s,%s],"mem":[%d,%d],"swap":[%d,%d],"disk":[%d,%d],"boot":%d,"containers":%d,"os":"%s"}' \
   "$cpu" "$(nproc)" "$load1" "$load5" "$load15" "$mem_used" "$mem_total" "$swap_used" "$swap_total" \
   "$disk_used" "$disk_total" "$boot" "$containers" "${os% }")
 
